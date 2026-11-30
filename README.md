@@ -81,6 +81,10 @@ A purchase on `https://www.example.fr/checkout` has these items:
 
 When **Use GA4 items from Event Data** is checked, the GA4 item keys (`item_id`, `item_name`, `price`, `quantity`, `item_brand`, `item_category`…) are used automatically, so only the Product ID options and the Product Image URL Key are shown. GA4 **items** are returned unchanged unless one of these ID options is enabled: Additional Product ID Key, Shopify Product Feed format or the Item ID Builder.
 
+## Credits
+
+The Item ID Builder was built from an idea by **Viktor Sennton**, Senior Paid Media & Measurement Specialist at AdRelevance, one of the winning ideas of the Stape Relay 2026 GTM Templates Competition.
+
 ## Open Source
 
 Universal Conversions Variable for Server GTM is developed and maintained by [Stape Team](https://stape.io/) under the Apache 2.0 license.
