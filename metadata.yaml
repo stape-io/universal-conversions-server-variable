@@ -1,6 +1,8 @@
 homepage: 'https://stape.io/'
 documentation: 'https://github.com/stape-io/universal-conversions-server-variable'
 versions:
+  - sha: be61f1319ea48dabfbf24cd083e941d2f1f6710d
+    changeNotes: Remove field conditions for a Criteo output that does not exist.
   - sha: 383be3600e3bf259d6863554efbe76a12a7a872a
     changeNotes: Type Microsoft UET Conversions API items and allow optional parameters.
   - sha: 5aeb8636a530da9e67c65e1cbb2df64c951b5572
