@@ -138,13 +138,16 @@ function toFixed2(value) {
   return Math.round(makeNumber(value) * 100) / 100;
 }
 
+function getQuantity(item) {
+  return isValidValue(item[keyQuantity]) ? makeNumber(item[keyQuantity]) : 1;
+}
+
 function getTotalValue(inputArray) {
   return toFixed2(
     inputArray.reduce(
       (acc, curr) =>
         acc +
-        (isValidValue(curr[keyPrice]) ? makeNumber(curr[keyPrice]) : 0) *
-          (isValidValue(curr[keyQuantity]) ? makeNumber(curr[keyQuantity]) : 1),
+        (isValidValue(curr[keyPrice]) ? makeNumber(curr[keyPrice]) : 0) * getQuantity(curr),
       0
     )
   );
@@ -177,7 +180,7 @@ function getName(inputArray) {
 }
 
 function getNumberOfItems(inputArray) {
-  return inputArray.reduce((acc, curr) => acc + makeNumber(curr[keyQuantity]), 0);
+  return inputArray.reduce((acc, curr) => acc + getQuantity(curr), 0);
 }
 
 function setAdditionalParameters(targetItem, item, optionalData) {
@@ -286,6 +289,7 @@ function getTikTokContents(inputArray) {
     }
     const formattedItem = {
       content_id: getId(item),
+      quantity: keyQuantity ? getQuantity(item) : undefined,
       price: item[keyPrice],
       content_name: item[keyName],
       brand: item[keyBrand],
@@ -416,7 +420,10 @@ function getRakutenLineitems(inputArray) {
       formattedItem.optional_data = formattedItem.optional_data || {};
       formattedItem.optional_data.category = getRakutenCategories(item);
     }
-    if (optionalData) setAdditionalParameters(formattedItem.optional_data, item, optionalData);
+    if (optionalData) {
+      formattedItem.optional_data = formattedItem.optional_data || {};
+      setAdditionalParameters(formattedItem.optional_data, item, optionalData);
+    }
     return formattedItem;
   });
   return formattedItems;
