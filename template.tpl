@@ -941,11 +941,6 @@ ___TEMPLATE_PARAMETERS___
                 "type": "EQUALS"
               },
               {
-                "paramName": "criteoReturnParameter",
-                "paramValue": "price",
-                "type": "EQUALS"
-              },
-              {
                 "paramName": "rakutenReturnParameter",
                 "paramValue": "items",
                 "type": "EQUALS"
@@ -1098,11 +1093,6 @@ ___TEMPLATE_PARAMETERS___
               {
                 "paramName": "googleAdsOfflineReturnParameter",
                 "paramValue": "value",
-                "type": "EQUALS"
-              },
-              {
-                "paramName": "criteoReturnParameter",
-                "paramValue": "quantity",
                 "type": "EQUALS"
               },
               {
@@ -1287,11 +1277,6 @@ ___TEMPLATE_PARAMETERS___
                   {
                     "paramName": "redditReturnParameter",
                     "paramValue": "products",
-                    "type": "EQUALS"
-                  },
-                  {
-                    "paramName": "criteoReturnParameter",
-                    "paramValue": "category",
                     "type": "EQUALS"
                   },
                   {
@@ -2859,6 +2844,9 @@ setup: |-
 
 
 ___NOTES___
+
+2026-12-02 - Change Notes:
+ - Remove field conditions that referred to a Criteo output, which the server-side version does not have. No visible change.
 
 2026-11-30 - Change Notes:
  - Microsoft items return a string id and name, a number price and an integer quantity (1 when missing), as the UET Conversions API expects. Microsoft itemIds are strings, and items without an ID are left out. Additional/Optional Parameters work with Microsoft items.
