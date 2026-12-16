@@ -74,7 +74,7 @@ const task = {
   microsoft: {
     items: getMicrosoftItems,
     value: getTotalValue,
-    item_ids: getIdsArray
+    item_ids: getMicrosoftItemIds
   },
   pinterest: {
     contents: getPinterestContents,
@@ -127,6 +127,12 @@ return data.jsonOutput ? JSON.stringify(returnValue) : returnValue;
 ========================================================================
 */
 
+function isValidValue(value) {
+  const valueType = getType(value);
+  if (valueType === 'null' || valueType === 'undefined' || value !== value) return false;
+  return value !== '' && value !== 'undefined' && value !== 'null';
+}
+
 function toFixed2(value) {
   if (!value) return value;
   return Math.round(makeNumber(value) * 100) / 100;
@@ -135,7 +141,10 @@ function toFixed2(value) {
 function getTotalValue(inputArray) {
   return toFixed2(
     inputArray.reduce(
-      (acc, curr) => acc + makeNumber(curr[keyPrice]) * makeNumber(curr[keyQuantity]),
+      (acc, curr) =>
+        acc +
+        (isValidValue(curr[keyPrice]) ? makeNumber(curr[keyPrice]) : 0) *
+          (isValidValue(curr[keyQuantity]) ? makeNumber(curr[keyQuantity]) : 1),
       0
     )
   );
@@ -307,14 +316,24 @@ function getTwitterContents(inputArray) {
   });
 }
 
+function getMicrosoftItemIds(inputArray) {
+  return inputArray
+    .map((item) => getId(item))
+    .filter(isValidValue)
+    .map((id) => makeString(id));
+}
+
 function getMicrosoftItems(inputArray) {
   return inputArray.map((item) => {
-    return {
-      id: getId(item),
-      price: item[keyPrice],
-      name: item[keyName],
-      quantity: item[keyQuantity]
+    const id = getId(item);
+    const microsoftItem = {
+      id: isValidValue(id) ? makeString(id) : undefined,
+      name: isValidValue(item[keyName]) ? makeString(item[keyName]) : undefined,
+      price: isValidValue(item[keyPrice]) ? makeNumber(item[keyPrice]) : undefined,
+      quantity: item[keyQuantity] ? makeInteger(item[keyQuantity]) : 1
     };
+    if (optionalData) setAdditionalParameters(microsoftItem, item, optionalData);
+    return microsoftItem;
   });
 }
 

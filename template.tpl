@@ -269,7 +269,7 @@ ___TEMPLATE_PARAMETERS___
           },
           {
             "value": "value",
-            "displayValue": "value",
+            "displayValue": "value / ecommTotalValue",
             "help": "Returns the \u003cstrong\u003etotal value\u003c/strong\u003e of the products in the Input Array, without discounts. See the \u003ca href\u003d\"https://learn.microsoft.com/en-us/advertising/guides/uet-conversion-api-integration?view\u003dbingads-13\"\u003eofficial documentation\u003c/a\u003e for details."
           },
           {
@@ -1768,6 +1768,11 @@ ___TEMPLATE_PARAMETERS___
     ],
     "enablingConditions": [
       {
+        "paramName": "microsoftReturnParameter",
+        "paramValue": "items",
+        "type": "EQUALS"
+      },
+      {
         "paramName": "ga4ReturnParameter",
         "paramValue": "items",
         "type": "EQUALS"
@@ -1890,7 +1895,7 @@ const task = {
   microsoft: {
     items: getMicrosoftItems,
     value: getTotalValue,
-    item_ids: getIdsArray
+    item_ids: getMicrosoftItemIds
   },
   pinterest: {
     contents: getPinterestContents,
@@ -1943,6 +1948,12 @@ return data.jsonOutput ? JSON.stringify(returnValue) : returnValue;
 ========================================================================
 */
 
+function isValidValue(value) {
+  const valueType = getType(value);
+  if (valueType === 'null' || valueType === 'undefined' || value !== value) return false;
+  return value !== '' && value !== 'undefined' && value !== 'null';
+}
+
 function toFixed2(value) {
   if (!value) return value;
   return Math.round(makeNumber(value) * 100) / 100;
@@ -1951,7 +1962,10 @@ function toFixed2(value) {
 function getTotalValue(inputArray) {
   return toFixed2(
     inputArray.reduce(
-      (acc, curr) => acc + makeNumber(curr[keyPrice]) * makeNumber(curr[keyQuantity]),
+      (acc, curr) =>
+        acc +
+        (isValidValue(curr[keyPrice]) ? makeNumber(curr[keyPrice]) : 0) *
+          (isValidValue(curr[keyQuantity]) ? makeNumber(curr[keyQuantity]) : 1),
       0
     )
   );
@@ -2123,14 +2137,24 @@ function getTwitterContents(inputArray) {
   });
 }
 
+function getMicrosoftItemIds(inputArray) {
+  return inputArray
+    .map((item) => getId(item))
+    .filter(isValidValue)
+    .map((id) => makeString(id));
+}
+
 function getMicrosoftItems(inputArray) {
   return inputArray.map((item) => {
-    return {
-      id: getId(item),
-      price: item[keyPrice],
-      name: item[keyName],
-      quantity: item[keyQuantity]
+    const id = getId(item);
+    const microsoftItem = {
+      id: isValidValue(id) ? makeString(id) : undefined,
+      name: isValidValue(item[keyName]) ? makeString(item[keyName]) : undefined,
+      price: isValidValue(item[keyPrice]) ? makeNumber(item[keyPrice]) : undefined,
+      quantity: item[keyQuantity] ? makeInteger(item[keyQuantity]) : 1
     };
+    if (optionalData) setAdditionalParameters(microsoftItem, item, optionalData);
+    return microsoftItem;
   });
 }
 
@@ -2697,6 +2721,97 @@ scenarios:
     const both = createMockData(legacy);
     both.idPattern = 'built_{item_id}';
     assertThat(runCode(both)).isEqualTo(['built_8123456789']);
+- name: '[Microsoft] items are typed and use the rebuilt ID'
+  code: |-
+    const result = runCode(
+      msData({
+        microsoftReturnParameter: 'items',
+        inputArray: [
+          {
+            item_id: '8123456789',
+            item_variant: 'gid://shopify/ProductVariant/44556677',
+            item_name: 'Shirt',
+            price: '10.50',
+            quantity: '2'
+          }
+        ]
+      })
+    );
+
+    assertThat(result).isEqualTo([
+      { id: 'shopify_SE_8123456789_44556677', name: 'Shirt', price: 10.5, quantity: 2 }
+    ]);
+- name: '[Microsoft] missing values, numeric IDs and optional parameters'
+  code: |-
+    const result = runCode(
+      msData({
+        microsoftReturnParameter: 'items',
+        buildIdFromPattern: false,
+        inputArray: [{ item_id: 123 }, { brand: 'B' }],
+        addOptionalData: true,
+        optionalData: [{ optionalParamInputKey: 'brand', optionalParamOutputKey: 'brand' }]
+      })
+    );
+
+    assertThat(result).isEqualTo([
+      { id: '123', name: undefined, price: undefined, quantity: 1, brand: undefined },
+      { id: undefined, name: undefined, price: undefined, quantity: 1, brand: 'B' }
+    ]);
+- name: '[Microsoft] GA4 Event Data items, itemIds and value'
+  code: |-
+    eventData = { items: [{ item_id: 7, item_name: 'Cap', price: 5, quantity: 3 }] };
+    const ga4Items = runCode(
+      msData({ microsoftReturnParameter: 'items', getGa4Items: true, buildIdFromPattern: false })
+    );
+
+    assertThat(ga4Items).isEqualTo([{ id: '7', name: 'Cap', price: 5, quantity: 3 }]);
+    assertThat(runCode(msData({ microsoftReturnParameter: 'item_ids' }))).isEqualTo([
+      'shopify_SE_8123456789_44556677'
+    ]);
+    assertThat(runCode(msData({ microsoftReturnParameter: 'value' }))).isEqualTo(20);
+- name: '[Microsoft] itemIds returns string IDs and skips missing ones'
+  code: |-
+    const result = runCode(
+      msData({
+        microsoftReturnParameter: 'item_ids',
+        buildIdFromPattern: false,
+        inputArray: [{ item_id: 123 }, {}]
+      })
+    );
+
+    assertThat(result).isEqualTo(['123']);
+- name: '[Microsoft] value counts a missing quantity as 1'
+  code: |-
+    const result = runCode(
+      msData({
+        microsoftReturnParameter: 'value',
+        buildIdFromPattern: false,
+        inputArray: [{ item_id: 1, price: 5.5 }, { item_id: 2, price: '2', quantity: '3' }]
+      })
+    );
+
+    assertThat(result).isEqualTo(11.5);
+- name: '[Microsoft] null and undefined strings count as missing values'
+  code: |-
+    const items = runCode(
+      msData({
+        microsoftReturnParameter: 'items',
+        buildIdFromPattern: false,
+        inputArray: [{ item_id: 'undefined', item_name: 'null', price: 'null' }]
+      })
+    );
+    const ids = runCode(
+      msData({
+        microsoftReturnParameter: 'item_ids',
+        buildIdFromPattern: false,
+        inputArray: [{ item_id: 'null' }]
+      })
+    );
+
+    assertThat(items).isEqualTo([
+      { id: undefined, name: undefined, price: undefined, quantity: 1 }
+    ]);
+    assertThat(ids).isEqualTo([]);
 setup: |-
   const assign = (target, source) => {
     for (let key in source) target[key] = source[key];
@@ -2734,8 +2849,20 @@ setup: |-
       overrides || {}
     );
 
+  const msData = (overrides) =>
+    createMockData(
+      assign(
+        { genericReturnParameter: undefined, platform: 'microsoft', keyName: 'item_name' },
+        overrides
+      )
+    );
+
 
 ___NOTES___
+
+2026-11-30 - Change Notes:
+ - Microsoft items return a string id and name, a number price and an integer quantity (1 when missing), as the UET Conversions API expects. Microsoft itemIds are strings, and items without an ID are left out. Additional/Optional Parameters work with Microsoft items.
+ - The total value counts an item without a quantity as 1 and an item without a price as 0, instead of returning NaN (all platforms).
 
 2026-11-27 - Change Notes:
  - Add the Item ID Builder: rebuilds the Product ID from a pattern whose tokens come from item keys, Pattern Variables (text or GTM variables) or a hostname lookup table, so IDs match Merchant Center, Meta and TikTok catalogs (e.g. Shopify multi-market feeds).
