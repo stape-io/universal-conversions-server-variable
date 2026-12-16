@@ -197,23 +197,23 @@ ___TEMPLATE_PARAMETERS___
           {
             "value": "contents",
             "displayValue": "contents [ { } ]",
-            "help": "Returns the required \u003cstrong\u003econtents\u003c/strong\u003e parameter. See the \u003ca href\u003d\"https://business-api.tiktok.com/portal/docs?rid\u003doyn7lhbo6ar\u0026id\u003d1771100799076354\"\u003eofficial documentation\u003c/a\u003e for details.",
+            "help": "Returns the required \u003cstrong\u003econtents\u003c/strong\u003e parameter. See the \u003ca href\u003d\"https://business-api.tiktok.com/portal/docs/parameters/v1.3\"\u003eofficial documentation\u003c/a\u003e for details.",
             "subParams": []
           },
           {
             "value": "value",
             "displayValue": "value",
-            "help": "Returns the \u003cstrong\u003etotal value\u003c/strong\u003e of the products in the Input Array, without discounts. See the \u003ca href\u003d\"https://business-api.tiktok.com/portal/docs?rid\u003doyn7lhbo6ar\u0026id\u003d1771100799076354\"\u003eofficial documentation\u003c/a\u003e for details."
+            "help": "Returns the \u003cstrong\u003etotal value\u003c/strong\u003e of the products in the Input Array, without discounts. See the \u003ca href\u003d\"https://business-api.tiktok.com/portal/docs/parameters/v1.3\"\u003eofficial documentation\u003c/a\u003e for details."
           },
           {
             "value": "num_items",
             "displayValue": "num_items",
-            "help": "Returns the \u003cstrong\u003enumber of items\u003c/strong\u003e in the Input Array. See the \u003ca href\u003d\"https://business-api.tiktok.com/portal/docs?rid\u003doyn7lhbo6ar\u0026id\u003d1771100799076354\"\u003eofficial documentation\u003c/a\u003e for details."
+            "help": "Returns the \u003cstrong\u003enumber of items\u003c/strong\u003e in the Input Array. See the \u003ca href\u003d\"https://business-api.tiktok.com/portal/docs/parameters/v1.3\"\u003eofficial documentation\u003c/a\u003e for details."
           },
           {
             "value": "content_ids",
             "displayValue": "content_ids [ ]",
-            "help": "Returns an array of \u003cstrong\u003eProduct IDs\u003c/strong\u003e. See the \u003ca href\u003d\"https://business-api.tiktok.com/portal/docs?rid\u003doyn7lhbo6ar\u0026id\u003d1771100799076354\"\u003eofficial documentation\u003c/a\u003e for details."
+            "help": "Returns an array of \u003cstrong\u003eProduct IDs\u003c/strong\u003e. See the \u003ca href\u003d\"https://business-api.tiktok.com/portal/docs/parameters/v1.3\"\u003eofficial documentation\u003c/a\u003e for details."
           }
         ],
         "simpleValueType": true,
@@ -1008,6 +1008,11 @@ ___TEMPLATE_PARAMETERS___
               {
                 "paramName": "ga4ReturnParameter",
                 "paramValue": "items",
+                "type": "EQUALS"
+              },
+              {
+                "paramName": "tiktokReturnParameter",
+                "paramValue": "contents",
                 "type": "EQUALS"
               },
               {
@@ -1944,13 +1949,16 @@ function toFixed2(value) {
   return Math.round(makeNumber(value) * 100) / 100;
 }
 
+function getQuantity(item) {
+  return isValidValue(item[keyQuantity]) ? makeNumber(item[keyQuantity]) : 1;
+}
+
 function getTotalValue(inputArray) {
   return toFixed2(
     inputArray.reduce(
       (acc, curr) =>
         acc +
-        (isValidValue(curr[keyPrice]) ? makeNumber(curr[keyPrice]) : 0) *
-          (isValidValue(curr[keyQuantity]) ? makeNumber(curr[keyQuantity]) : 1),
+        (isValidValue(curr[keyPrice]) ? makeNumber(curr[keyPrice]) : 0) * getQuantity(curr),
       0
     )
   );
@@ -1983,7 +1991,7 @@ function getName(inputArray) {
 }
 
 function getNumberOfItems(inputArray) {
-  return inputArray.reduce((acc, curr) => acc + makeNumber(curr[keyQuantity]), 0);
+  return inputArray.reduce((acc, curr) => acc + getQuantity(curr), 0);
 }
 
 function setAdditionalParameters(targetItem, item, optionalData) {
@@ -2092,6 +2100,7 @@ function getTikTokContents(inputArray) {
     }
     const formattedItem = {
       content_id: getId(item),
+      quantity: keyQuantity ? getQuantity(item) : undefined,
       price: item[keyPrice],
       content_name: item[keyName],
       brand: item[keyBrand],
@@ -2222,7 +2231,10 @@ function getRakutenLineitems(inputArray) {
       formattedItem.optional_data = formattedItem.optional_data || {};
       formattedItem.optional_data.category = getRakutenCategories(item);
     }
-    if (optionalData) setAdditionalParameters(formattedItem.optional_data, item, optionalData);
+    if (optionalData) {
+      formattedItem.optional_data = formattedItem.optional_data || {};
+      setAdditionalParameters(formattedItem.optional_data, item, optionalData);
+    }
     return formattedItem;
   });
   return formattedItems;
@@ -2797,6 +2809,54 @@ scenarios:
       { id: undefined, name: undefined, price: undefined, quantity: 1 }
     ]);
     assertThat(ids).isEqualTo([]);
+- name: '[Rakuten] optional parameters work with and without the category tree'
+  code: |-
+    const rakuten = {
+      platform: 'rakuten',
+      rakutenReturnParameter: 'items',
+      buildIdFromPattern: false,
+      keyName: 'item_name',
+      inputArray: [{ item_id: 'A1', item_name: 'Shirt', price: 10, quantity: 2, brand: 'B', cat: 'C' }],
+      addOptionalData: true,
+      optionalData: [{ optionalParamInputKey: 'brand', optionalParamOutputKey: 'brand' }]
+    };
+    const withTree = assign({ buildRakutenCategoryTree: true, keyCategory: 'cat' }, rakuten);
+
+    assertThat(runCode(createMockData(rakuten))).isEqualTo([
+      { sku: 'A1', quantity: 2, amount: 10, product_name: 'Shirt', optional_data: { brand: 'B' } }
+    ]);
+    assertThat(runCode(createMockData(withTree))[0].optional_data).isEqualTo({
+      category: 'C',
+      brand: 'B'
+    });
+- name: '[Quantity] number of items counts a missing quantity as 1'
+  code: |-
+    const result = runCode(
+      createMockData({
+        platform: 'meta',
+        metaReturnParameter: 'num_items',
+        inputArray: [{ item_id: 1 }, { item_id: 2, quantity: '3' }, { item_id: 3, quantity: null }]
+      })
+    );
+
+    assertThat(result).isEqualTo(5);
+- name: '[TikTok] contents include the quantity'
+  code: |-
+    const inputArray = [{ item_id: 1, quantity: '3' }, { item_id: 2 }];
+    const tiktok = {
+      platform: 'tiktok',
+      tiktokReturnParameter: 'contents',
+      buildIdFromPattern: false,
+      inputArray: inputArray
+    };
+    const getQuantities = (overrides) =>
+      runCode(createMockData(assign(assign({}, tiktok), overrides))).map((item) => item.quantity);
+
+    assertThat(getQuantities({})).isEqualTo([3, 1]);
+    assertThat(getQuantities({ keyQuantity: undefined })).isEqualTo([undefined, undefined]);
+
+    eventData = { items: inputArray };
+    assertThat(getQuantities({ getGa4Items: true, keyQuantity: undefined })).isEqualTo([3, 1]);
 setup: |-
   const assign = (target, source) => {
     for (let key in source) target[key] = source[key];
@@ -2844,6 +2904,12 @@ setup: |-
 
 
 ___NOTES___
+
+2026-12-16 - Change Notes:
+ - Fix Rakuten items failing when Additional/Optional Parameters are used without the category tree or the GA4 items option.
+ - Count an item without a quantity as 1 in the number of items, instead of returning NaN (all platforms), as the total value already does.
+ - Add quantity to TikTok contents, and show the Product Quantity Key for it. An item without a quantity gets 1. If the key is empty, quantity is left out, so existing variables do not send a wrong value.
+ - Update the TikTok documentation link in the help texts, which opened a generic page.
 
 2026-12-02 - Change Notes:
  - Remove field conditions that referred to a Criteo output, which the server-side version does not have. No visible change.
